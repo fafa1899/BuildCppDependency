@@ -62,6 +62,7 @@ $LibrarySet.Add("robin-map") > $null
 $LibrarySet.Add("md4c") > $null
 $LibrarySet.Add("apriltag") > $null
 $LibrarySet.Add("faiss") > $null
+$LibrarySet.Add("glew") > $null
 $LibrarySet.Add("opengv") > $null
 $LibrarySet.Add("draco") > $null
 $LibrarySet.Add("basis") > $null
