@@ -11,15 +11,18 @@ function FindVcVarsPath {
     }
 
     # 提取版本号，比如 16
-    $versionNumber = ($vsVersion -split " ")[2]
+    if ($vsVersion -notmatch '^Visual Studio (\d+) \d{4}$') { throw "Invalid generator: $vsVersion" }
+    $versionNumber = [int]$Matches[1]
 
     # 使用 vswhere 查找安装路径
-    $vsPath = & $vswhere -version "[$versionNumber.0,$($versionNumber+1).0)" -property installationPath -latest
+    $vsPath = & $vswhere -version "[$versionNumber.0,$($versionNumber+1).0)" -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath -latest
 
     if (-Not $vsPath) {
         throw "Visual Studio $vsVersion not found"
     }
 
     # 拼接 vcvarsall.bat 完整路径
-    return (Join-Path $vsPath "VC\Auxiliary\Build\vcvarsall.bat")
+    $result = Join-Path $vsPath "VC\Auxiliary\Build\vcvarsall.bat"
+    if (-not (Test-Path -LiteralPath $result -PathType Leaf)) { throw "vcvarsall not found: $result" }
+    return $result
 }

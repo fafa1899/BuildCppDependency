@@ -1,40 +1,32 @@
-# libtiff.ps1
-param(    
+# gflags 动态库，使用增强构建流程并兼容 CMake 4.x
+param(
     [string]$Name = "gflags-2.2.2",
     [string]$SourceDir = "../Source",
     [string]$Generator,
-    [string]$InstallDir,  
-    [string]$SymbolDir,  
-    [bool]$Force = $false,        # 是否强制重新构建
-    [bool]$Cleanup = $true        # 是否在构建完成后删除源码和构建目录
+    [string]$InstallDir,
+    [string]$SymbolDir,
+    [bool]$Force = $false,
+    [bool]$Cleanup = $true
 )
 
-# 目标文件
-$DllPath = "$InstallDir/bin/gflags.dll"
-
-# 依赖库数组 
-$Librarys = @()  
-
-# 符号库文件
-$PdbFiles = @(
-    "bin/RelWithDebInfo/gflags.pdb",
-    "bin/RelWithDebInfo/gflags_nothreads.pdb"
-) 
-
-# 额外构建参数
 $CMakeCacheVariables = @{
-    BUILD_SHARED_LIBS  = "ON"    
+    CMAKE_POLICY_VERSION_MINIMUM = "3.5"
+    BUILD_SHARED_LIBS = "ON"
+    BUILD_STATIC_LIBS = "OFF"
+    BUILD_TESTING = "OFF"
+    REGISTER_BUILD_DIR = "OFF"
+    REGISTER_INSTALL_PREFIX = "OFF"
+    CMAKE_CXX_FLAGS = "/DWIN32 /D_WINDOWS /W3 /GR /EHsc /utf-8"
 }
 
-. ./build-common.ps1 -Name $Name `
+& "$PSScriptRoot/build-common-ex.ps1" -Name $Name `
     -SourceDir $SourceDir `
     -InstallDir $InstallDir `
     -SymbolDir $SymbolDir `
     -Generator $Generator `
-    -TargetDll $DllPath `
-    -PdbFiles $PdbFiles `
+    -PdbFiles @('bin/RelWithDebInfo/gflags.pdb', 'bin/RelWithDebInfo/gflags_nothreads.pdb') `
     -CMakeCacheVariables $CMakeCacheVariables `
-    -MultiConfig $false `
+    -MultiConfig $true `
     -Force $Force `
     -Cleanup $Cleanup `
-    -Librarys $Librarys
+    -Librarys @()

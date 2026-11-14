@@ -1,60 +1,96 @@
-param(     
+# OpenSSL 使用原生 Perl/nmake，统一安装标记、失败处理和符号归档
+param(
+    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')]
     [string]$Name = "openssl-openssl-3.4.0",
     [string]$SourceDir = "../Source",
     [string]$Generator,
-    [string]$InstallDir,  
+    [Parameter(Mandatory=$true)][string]$InstallDir,
     [string]$SymbolDir,
-    [bool]$Force = $false,        # 是否强制重新构建
-    [bool]$Cleanup = $true        # 是否在构建完成后删除源码和构建目录 
+    [bool]$Force = $false,
+    [bool]$Cleanup = $true
 )
 
-# 检查是否已经安装（通过目标 DLL）
-$TargetDll = "$InstallDir/bin/libssl-3-x64.dll"
-if (-not $Force -and $TargetDll -and (Test-Path $TargetDll)) {
-    Write-Output "Library already installed: $TargetDll"
-    exit 0
+$ErrorActionPreference = 'Stop'
+$InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
+$SourceDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SourceDir)
+$SourcePath = Join-Path $SourceDir $Name
+$BuildDir = Join-Path $PSScriptRoot $Name
+$Marker = Join-Path $InstallDir "installed/$Name.installed"
+if (-not $Force -and (Test-Path -LiteralPath $Marker -PathType Leaf)) {
+    Write-Output "Library already installed: $Marker"
+    $global:LASTEXITCODE = 0
+    return
 }
-
-# 动态路径构建
-$zipFilePath = Join-Path -Path $SourceDir -ChildPath "$Name.zip"
-$SourcePath = Join-Path -Path $SourceDir -ChildPath $Name
-. "./FindVcVarsPath.ps1"
+. "$PSScriptRoot/FindVcVarsPath.ps1"
 $Vcvarsall = FindVcVarsPath -vsVersion $Generator
+foreach ($tool in @('perl.exe', 'nasm.exe')) { Get-Command $tool -ErrorAction Stop | Out-Null }
+if (-not (Test-Path -LiteralPath $SourcePath -PathType Container)) {
+    Expand-Archive -LiteralPath (Join-Path $SourceDir "$Name.zip") -DestinationPath $SourceDir -Force
+}
+# 强制重建只清理本脚本目录下的独立构建目录
+if ($Force -and (Test-Path -LiteralPath $BuildDir)) {
+    if ((Split-Path -Parent $BuildDir) -ne $PSScriptRoot) { throw "Unexpected build directory: $BuildDir" }
+    Remove-Item -LiteralPath $BuildDir -Recurse -Force
+}
+if (Test-Path -LiteralPath $Marker) { Remove-Item -LiteralPath $Marker -Force }
+New-Item -ItemType Directory -Path $BuildDir -Force | Out-Null
+$Settings = "$Generator`n$InstallDir"
+$SettingsFile = Join-Path $BuildDir 'build-settings.txt'
+if ((Test-Path -LiteralPath $SettingsFile) -and ((Get-Content -LiteralPath $SettingsFile -Raw).Trim() -ne $Settings)) {
+    throw 'Build directory belongs to another toolchain or prefix; use -Force 1.'
+}
+Set-Content -LiteralPath $SettingsFile -Value $Settings -Encoding UTF8
 
-# 确保源码目录存在：解压 ZIP
-if (!(Test-Path $SourcePath)) {
-    if (!(Test-Path $zipFilePath)) {
-        Write-Error "Archive not found: $zipFilePath"
-        exit 1
+# 路径经子进程环境传递，避免多层命令行拆分
+$TaskEnvironment = @{
+    OPENSSL_TASK_SOURCE = $SourcePath
+    OPENSSL_TASK_BUILD = $BuildDir
+    OPENSSL_TASK_INSTALL = $InstallDir
+    OPENSSL_TASK_VCVARS = $Vcvarsall
+}
+$SavedEnvironment = @{}
+$SavedPreference = $ErrorActionPreference
+try {
+    foreach ($key in $TaskEnvironment.Keys) {
+        $SavedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
+        [Environment]::SetEnvironmentVariable($key, $TaskEnvironment[$key], 'Process')
     }
-    Write-Output "Extracting $zipFilePath to $SourceDir..."
-    Expand-Archive -LiteralPath $zipFilePath -DestinationPath $SourceDir -Force
+    # BAT 逐阶段检查退出码，普通 stderr 提示不升级为异常
+    $ErrorActionPreference = 'Continue'
+    & $env:ComSpec /d /c "call `"$PSScriptRoot\openssl.bat`""
+    $BuildExitCode = $LASTEXITCODE
 }
-
-# 使用cmd.exe运行vcvars64.bat，并保持命令提示符窗口打开
-cmd.exe /c openssl.bat $SourcePath $InstallDir $Vcvarsall
-
-# 符号库文件
-$pdbFiles = @(
-    "$InstallDir/bin/libssl-3-x64.pdb",
-    "$InstallDir/bin/libcrypto-3-x64.pdb"
-) 
-
-# 移动每个 .pdb 文件到目标目录
-foreach ($file in $pdbFiles) {
-    $destinationPath = Join-Path -Path $SymbolDir -ChildPath $file.Name
-    Move-Item -Path $file -Destination $destinationPath -Force
-    Write-Output "Moved: $file -> $destinationPath"
-}     
-
-# 构建成功后，根据 Cleanup 开关决定是否删除
+finally {
+    $ErrorActionPreference = $SavedPreference
+    foreach ($key in $SavedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($key, $SavedEnvironment[$key], 'Process') }
+}
+if ($BuildExitCode -ne 0) { throw "OpenSSL build/test/install failed (exit code $BuildExitCode); retained: $BuildDir" }
+foreach ($file in @('bin/libssl-3-x64.dll','bin/libcrypto-3-x64.dll','bin/openssl.exe','lib/libssl.lib','lib/libcrypto.lib','include/openssl/ssl.h')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $InstallDir $file) -PathType Leaf)) { throw "Installed file missing: $file" }
+}
+if ($SymbolDir) {
+    $SymbolDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SymbolDir)
+    New-Item -ItemType Directory -Path $SymbolDir -Force | Out-Null
+    # 收集编译和链接符号；归档后才能清理 build
+    $TestDir = (Join-Path $BuildDir 'test') + '\'
+    foreach ($pdb in Get-ChildItem -LiteralPath $BuildDir -Filter '*.pdb' -Recurse -File | Where-Object { -not $_.FullName.StartsWith($TestDir, [System.StringComparison]::OrdinalIgnoreCase) }) {
+        $destination = Join-Path $SymbolDir $pdb.Name
+        if ($destination -ne $pdb.FullName) { Copy-Item -LiteralPath $pdb.FullName -Destination $destination -Force }
+        if ((Get-FileHash -LiteralPath $pdb.FullName).Hash -ne (Get-FileHash -LiteralPath $destination).Hash) { throw "PDB verification failed: $destination" }
+    }
+    foreach ($pdb in Get-ChildItem -LiteralPath (Join-Path $InstallDir 'bin') -Filter '*.pdb' -File | Where-Object { $_.Name -match '^(libssl|libcrypto|openssl)' }) {
+        $destination = Join-Path $SymbolDir $pdb.Name
+        if ($destination -ne $pdb.FullName) {
+            Copy-Item -LiteralPath $pdb.FullName -Destination $destination -Force
+            if ((Get-FileHash -LiteralPath $pdb.FullName).Hash -ne (Get-FileHash -LiteralPath $destination).Hash) { throw "PDB verification failed: $destination" }
+            Remove-Item -LiteralPath $pdb.FullName -Force
+        }
+    }
+}
+New-Item -ItemType Directory -Path (Split-Path -Parent $Marker) -Force | Out-Null
+Set-Content -LiteralPath $Marker -Encoding UTF8 -Value "Installed on $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); BuildType=ReleaseWithSymbols; Generator=$Generator"
 if ($Cleanup) {
-    Write-Output "Build succeeded. Cleaning up temporary directories..."
-    if (Test-Path $SourcePath) { 
-        Remove-Item $SourcePath -Recurse -Force -ErrorAction SilentlyContinue 
-        Write-Output "Removed source directory: $SourcePath"
-    }    
+    foreach ($path in @($BuildDir, $SourcePath)) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force } }
 }
-
-Write-Output "Build completed for openssl."
-
+$global:LASTEXITCODE = 0
+Write-Output "Build completed for $Name. Installation marker: $Marker"

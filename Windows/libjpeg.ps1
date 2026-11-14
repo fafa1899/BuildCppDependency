@@ -13,7 +13,7 @@ param(
 $DllPath = "$InstallDir/bin/turbojpeg.dll"
 
 # 依赖库数组
-$Librarys = @("")  
+$Librarys = @()  
 
 # 符号库文件
 $PdbFiles = @(

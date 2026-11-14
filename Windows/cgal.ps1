@@ -14,6 +14,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $Librarys = @("boost", "gmp", "mpfr")
 $CMakeCacheVariables = @{
+    # 兼容 CMake 4.x，无需修改 CGAL 源码的最低版本声明
+    CMAKE_POLICY_VERSION_MINIMUM = "3.5"
     CGAL_HEADER_ONLY = "ON"
     WITH_CGAL_Qt5 = "OFF"
     WITH_examples = "OFF"

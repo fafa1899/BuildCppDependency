@@ -13,7 +13,8 @@ param(
 $DstFilePath = "$InstallDir/bin/sqlite3.dll"
 if (Test-Path $DstFilePath) {
     Write-Output "The current library has been installed."
-    exit 1
+    $global:LASTEXITCODE = 0
+    return
 } 
 
 # 清除旧的构建目录

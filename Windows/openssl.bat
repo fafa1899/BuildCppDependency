@@ -1,56 +1,31 @@
 @echo off
-REM 区域设置
-set LC_ALL=C
-set LANG=C
-
-REM 配置架构（x64 或 x86）
-SET TARGET_ARCH=x64
-
-REM 设置 OpenSSL 源码目录和目标目录
-SET OPENSSL_SRC_DIR=%~1
-SET OPENSSL_INSTALL_DIR=%~2
-SET VCVARSALL=%~3
-
-echo %VCVARSALL% %TARGET_ARCH%
-
-@REM 启动 Visual Studio 的开发者命令行环境
-CALL "%VCVARSALL%" %TARGET_ARCH%
-
-IF ERRORLEVEL 1 (
-    echo Failed to configure Visual Studio environment.
-    EXIT /B 1
-)
-
-@REM 进入 OpenSSL 源码目录
-CD /D %OPENSSL_SRC_DIR%
-
-@REM 配置 OpenSSL
-perl Configure VC-WIN64A --prefix=%OPENSSL_INSTALL_DIR% --openssldir=%OPENSSL_INSTALL_DIR%/ssl --release
-IF ERRORLEVEL 1 (
-    echo Configuration failed.
-    EXIT /B 1
-)
-
-@REM 构建 OpenSSL
-@REM nmake
-@REM IF ERRORLEVEL 1 (
-@REM     echo Build failed.
-@REM     EXIT /B 1
-@REM )
-
-@REM 测试构建
-@REM nmake test
-@REM IF ERRORLEVEL 1 (
-@REM    echo Tests failed.
-@REM    EXIT /B 1
-@REM )
-
-@REM 安装到目标目录
-nmake install
-IF ERRORLEVEL 1 (
-    echo Installation failed.
-    EXIT /B 1
-)
-
-echo Build and installation successful!
-EXIT /B 0
+setlocal
+set "LC_ALL=C"
+set "LANG=C"
+if not defined OPENSSL_TASK_SOURCE exit /b 2
+if not defined OPENSSL_TASK_BUILD exit /b 2
+if not defined OPENSSL_TASK_INSTALL exit /b 2
+if not defined OPENSSL_TASK_VCVARS exit /b 2
+call "%OPENSSL_TASK_VCVARS%" x64
+if errorlevel 1 exit /b 3
+where cl
+where link
+where nmake
+where perl
+where nasm
+perl -v
+nasm -v
+cd /d "%OPENSSL_TASK_BUILD%"
+if errorlevel 1 exit /b 4
+perl "%OPENSSL_TASK_SOURCE%\Configure" VC-WIN64A shared --release --prefix="%OPENSSL_TASK_INSTALL%" --openssldir="%OPENSSL_TASK_INSTALL%\ssl" --libdir=lib
+if errorlevel 1 exit /b 5
+nmake
+if errorlevel 1 exit /b 6
+nmake test
+if errorlevel 1 exit /b 7
+nmake install_sw
+if errorlevel 1 exit /b 8
+nmake install_ssldirs
+if errorlevel 1 exit /b 9
+echo OpenSSL build, tests and installation successful.
+exit /b 0

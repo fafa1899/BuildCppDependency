@@ -24,6 +24,7 @@ $PdbFiles = @(
 # 额外构建参数
 $CMakeCacheVariables = @{
     BUILD_TESTS = "OFF"    
+    CMAKE_POLICY_VERSION_MINIMUM = "3.5"
 }
 
 . ./build-common.ps1 -Name $Name `

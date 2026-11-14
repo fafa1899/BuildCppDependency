@@ -1,37 +1,28 @@
-# libtiff.ps1
-param(    
+# Eigen 头文件库，使用增强构建脚本和安装标记
+param(
     [string]$Name = "eigen-3.4.0",
     [string]$SourceDir = "../Source",
     [string]$Generator,
-    [string]$InstallDir,  
-    [string]$SymbolDir,  
-    [bool]$Force = $false,        # 是否强制重新构建
-    [bool]$Cleanup = $true        # 是否在构建完成后删除源码和构建目录
+    [string]$InstallDir,
+    [string]$SymbolDir,
+    [bool]$Force = $false,
+    [bool]$Cleanup = $true
 )
 
-# 目标文件
-$DllPath = "$InstallDir/include/eigen3/Eigen/Eigen"
-
-# 依赖库数组
-$Librarys = @()  
-
-# 符号库文件
-$PdbFiles = @() 
-
-# 额外构建参数
-$CMakeCacheVariables = @{ 
+$CMakeCacheVariables = @{
     BUILD_TESTING = "OFF"
+    EIGEN_BUILD_DOC = "OFF"
+    EIGEN_BUILD_BTL = "OFF"
 }
 
-. ./build-common.ps1 -Name $Name `
+& "$PSScriptRoot/build-common-ex.ps1" -Name $Name `
     -SourceDir $SourceDir `
     -InstallDir $InstallDir `
     -SymbolDir $SymbolDir `
     -Generator $Generator `
-    -TargetDll $DllPath `
-    -PdbFiles $PdbFiles `
+    -PdbFiles @() `
     -CMakeCacheVariables $CMakeCacheVariables `
-    -MultiConfig $false `
+    -MultiConfig $true `
     -Force $Force `
     -Cleanup $Cleanup `
-    -Librarys $Librarys
+    -Librarys @()

@@ -63,6 +63,7 @@ $LibrarySet.Add("md4c") > $null
 $LibrarySet.Add("apriltag") > $null
 $LibrarySet.Add("faiss") > $null
 $LibrarySet.Add("glew") > $null
+$LibrarySet.Add("PoseLib") > $null
 $LibrarySet.Add("opengv") > $null
 $LibrarySet.Add("draco") > $null
 $LibrarySet.Add("basis") > $null
@@ -71,6 +72,8 @@ $LibrarySet.Add("lerc") > $null
 $LibrarySet.Add("cgal") > $null
 $LibrarySet.Add("GKlib") > $null
 $LibrarySet.Add("METIS") > $null
+$LibrarySet.Add("onnxruntime") > $null
+$LibrarySet.Add("colmap") > $null
 #$LibrarySet.Add("OpenMVG") > $null
 #$LibrarySet.Add("protobuf") > $null
 #$LibrarySet.Add("abseil-cpp") > $null

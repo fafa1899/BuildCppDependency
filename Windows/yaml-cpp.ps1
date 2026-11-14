@@ -12,6 +12,8 @@ param(
 # 核心库不需要第三方依赖
 $PdbFiles = @("RelWithDebInfo/yaml-cpp.pdb")
 $CMakeCacheVariables = @{
+    # 兼容 CMake 4.x，无需修改上游声明的最低版本
+    CMAKE_POLICY_VERSION_MINIMUM = "3.5"
     CMAKE_CXX_STANDARD = "17"
     YAML_BUILD_SHARED_LIBS = "ON"
     YAML_MSVC_SHARED_RT = "ON"
