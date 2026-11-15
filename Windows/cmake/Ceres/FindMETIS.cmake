@@ -1,0 +1,11 @@
+# Preserve the installed METIS target's transitive GKlib dependency.
+find_package(metis CONFIG QUIET)
+if(TARGET metis)
+    if(NOT TARGET METIS::METIS)
+        add_library(METIS::METIS INTERFACE IMPORTED)
+        set_property(TARGET METIS::METIS PROPERTY INTERFACE_LINK_LIBRARIES metis)
+    endif()
+    set(METIS_VERSION "${metis_VERSION}")
+endif()
+include(FindPackageHandleStandardArgs)
+find_package_handle_standard_args(METIS REQUIRED_VARS metis_FOUND VERSION_VAR METIS_VERSION)
