@@ -1,0 +1,12 @@
+#if defined(_MSC_VER) && _MSC_VER >= 1920
+// BuildCppDependency: use standard 64-bit stream positions on modern MSVC.
+static_assert(sizeof(std::streamoff) >= 8, "OSGA requires 64-bit stream offsets");
+inline std::streampos STREAM_POS(const OSGA_Archive::pos_type pos)
+{
+    return std::streampos(static_cast<std::streamoff>(pos));
+}
+inline OSGA_Archive::pos_type ARCHIVE_POS(const std::streampos& pos)
+{
+    return static_cast<OSGA_Archive::pos_type>(static_cast<std::streamoff>(pos));
+}
+#elif
