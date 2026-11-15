@@ -1,0 +1,8 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+find_dependency(Eigen3 3.4 CONFIG)
+include("${CMAKE_CURRENT_LIST_DIR}/vcglibTargets.cmake")
+set_and_check(VCG_INCLUDE_DIRS "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_INCLUDEDIR@")
+set(VCG_INCLUDE_DIR "${VCG_INCLUDE_DIRS}")
+set(VCG_DIR "${VCG_INCLUDE_DIRS}")
+check_required_components(vcglib)
