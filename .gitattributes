@@ -1,0 +1,23 @@
+# Keep Windows PowerShell 5.1 line boundaries intact for UTF-8 Chinese comments.
+Windows/OpenEXR.ps1 text eol=crlf
+Windows/fmt.ps1 text eol=crlf
+Windows/robin-map.ps1 text eol=crlf
+Windows/gflags.ps1 text eol=crlf
+Windows/openssl.ps1 text eol=crlf
+Windows/openssl.bat text eol=crlf
+Windows/FindVcVarsPath.ps1 text eol=crlf
+Windows/SuiteSparse.ps1 text eol=crlf
+Windows/ceres-solver.ps1 text eol=crlf
+Windows/onnxruntime.ps1 text eol=crlf
+Windows/colmap.ps1 text eol=crlf
+Windows/highway.ps1 text eol=crlf
+Windows/brotli.ps1 text eol=crlf
+Windows/lcms2.ps1 text eol=crlf
+Windows/libjxl.ps1 text eol=crlf
+Windows/nanoflann.ps1 text eol=crlf
+Windows/vcglib.ps1 text eol=crlf
+Windows/OpenMVS.ps1 text eol=crlf
+Windows/cgal.ps1 text eol=crlf
+Windows/file-volumes.ps1 text eol=crlf
+Windows/remove-cgal5.ps1 text eol=crlf
+Source/*.zip.[0-9][0-9][0-9] -text
