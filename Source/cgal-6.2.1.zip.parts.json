@@ -1,0 +1,18 @@
+{
+    "Format":  "raw-file-volumes-v1",
+    "FileName":  "cgal-6.2.1.zip",
+    "Length":  173148872,
+    "SHA256":  "E1C1AE04F851CCC613C4531FF6677A53837AFDAE19D97917B6D97660955DA4D5",
+    "Parts":  [
+                  {
+                      "Name":  "cgal-6.2.1.zip.001",
+                      "Length":  94371840,
+                      "SHA256":  "492F6DEA8469982B34FA2466D6F3C4A837D307CB2F939E1F7DD6803A0C34B6CD"
+                  },
+                  {
+                      "Name":  "cgal-6.2.1.zip.002",
+                      "Length":  78777032,
+                      "SHA256":  "9D25D9A1A43D98607BD0245F85ADF21616509126B5C3526A1DEB7CAA5F53CB7B"
+                  }
+              ]
+}

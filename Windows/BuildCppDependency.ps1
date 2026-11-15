@@ -39,6 +39,9 @@ $LibrarySet.Add("magic_enum") > $null
 $LibrarySet.Add("iconv") > $null
 $LibrarySet.Add("libxml2") > $null
 $LibrarySet.Add("libexpat") > $null
+$LibrarySet.Add("freexl") > $null
+$LibrarySet.Add("librttopo") > $null
+$LibrarySet.Add("spatialite") > $null
 $LibrarySet.Add("yaml-cpp") > $null
 $LibrarySet.Add("pystring") > $null
 $LibrarySet.Add("OpenColorIO") > $null
@@ -74,6 +77,13 @@ $LibrarySet.Add("GKlib") > $null
 $LibrarySet.Add("METIS") > $null
 $LibrarySet.Add("onnxruntime") > $null
 $LibrarySet.Add("colmap") > $null
+$LibrarySet.Add("highway") > $null
+$LibrarySet.Add("brotli") > $null
+$LibrarySet.Add("lcms2") > $null
+$LibrarySet.Add("libjxl") > $null
+$LibrarySet.Add("nanoflann") > $null
+$LibrarySet.Add("vcglib") > $null
+$LibrarySet.Add("OpenMVS") > $null
 #$LibrarySet.Add("OpenMVG") > $null
 #$LibrarySet.Add("protobuf") > $null
 #$LibrarySet.Add("abseil-cpp") > $null

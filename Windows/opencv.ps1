@@ -19,9 +19,17 @@ $ContribName = $Name -replace '^opencv-', 'opencv_contrib-'
 $ContribPath = Join-Path $SourceDir $ContribName
 $Marker = Join-Path $InstallDir "installed/$Name.installed"
 if (-not $Force -and (Test-Path -LiteralPath $Marker)) {
+    # CMake 适配层可独立更新，不需要重编译 DLL；二进制仍按安装标记跳过
+    $PackageDir = Join-Path $InstallDir 'opencv4/lib/cmake/opencv4'
+    if (Test-Path -LiteralPath (Join-Path $PackageDir 'OpenCVWorldConfigurations.cmake')) {
+        Copy-Item -LiteralPath "$PSScriptRoot/cmake/opencv/OpenCVWorldConfigurations.cmake" -Destination $PackageDir -Force -ErrorAction Stop
+    }
     Write-Output "Library already installed: $Marker"
     $global:LASTEXITCODE = 0
     return
+}
+if (Test-Path -LiteralPath $Marker) {
+    Remove-Item -LiteralPath $Marker -Force -ErrorAction Stop
 }
 if (-not $CudaToolkitRoot) { throw 'CUDA_PATH is empty; specify -CudaToolkitRoot.' }
 $CudaToolkitRoot = (Resolve-Path -LiteralPath $CudaToolkitRoot -ErrorAction Stop).Path.Replace('\', '/')
