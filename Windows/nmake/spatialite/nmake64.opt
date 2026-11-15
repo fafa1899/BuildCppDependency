@@ -1,0 +1,2 @@
+# INSTDIR supplied by spatialite.ps1 via the nmake command line.
+OPTFLAGS=/nologo /O2 /Zi /MD /DNDEBUG /fp:precise /W3 /source-charset:windows-1252 /execution-charset:utf-8 /D_CRT_SECURE_NO_WARNINGS /DDLL_EXPORT /DYY_NO_UNISTD_H /Fdspatialite-compile.pdb /FIhttp-disabled.h

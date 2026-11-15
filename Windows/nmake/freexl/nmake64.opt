@@ -1,0 +1,3 @@
+# INSTDIR is supplied by the component script on the nmake command line.
+OPTFLAGS=/nologo /O2 /Zi /MD /DNDEBUG /fp:precise /W3 /D_CRT_SECURE_NO_WARNINGS /DDLL_EXPORT /Fdfreexl-compile.pdb
+VERSION=

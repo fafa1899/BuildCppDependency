@@ -1,0 +1,24 @@
+!INCLUDE nmake64.opt
+LIBOBJ = freexl.obj freexl_xlsx.obj freexl_ods.obj
+CFLAGS = /I. /Iheaders /I"$(INSTDIR)\include" $(OPTFLAGS)
+all: freexl.lib freexl.dll
+$(LIBOBJ): makefile64.vc nmake64.opt
+freexl.obj: src\freexl.c
+	cl $(CFLAGS) /c src\freexl.c /Fo$@
+freexl_xlsx.obj: src\freexl_xlsx.c
+	cl $(CFLAGS) /c src\freexl_xlsx.c /Fo$@
+freexl_ods.obj: src\freexl_ods.c
+	cl $(CFLAGS) /c src\freexl_ods.c /Fo$@
+freexl.lib: $(LIBOBJ)
+	lib /nologo /out:$@ $(LIBOBJ)
+
+freexl.dll: $(LIBOBJ) 
+	link /nologo /dll /debug /incremental:no /pdb:freexl.pdb /out:$@ /implib:freexl_i.lib  $(LIBOBJ) "$(INSTDIR)\lib\iconv.lib" "$(INSTDIR)\lib\libexpat.lib" "$(INSTDIR)\lib\minizip.lib" "$(INSTDIR)\lib\zlib.lib"
+install: all
+	if not exist "$(INSTDIR)\bin" mkdir "$(INSTDIR)\bin"
+	if not exist "$(INSTDIR)\lib" mkdir "$(INSTDIR)\lib"
+	if not exist "$(INSTDIR)\include" mkdir "$(INSTDIR)\include"
+	copy /Y freexl.dll "$(INSTDIR)\bin\freexl.dll"
+	copy /Y freexl.lib "$(INSTDIR)\lib\freexl.lib"
+	copy /Y freexl_i.lib "$(INSTDIR)\lib\freexl_i.lib"
+	copy /Y headers\freexl.h "$(INSTDIR)\include\freexl.h"
