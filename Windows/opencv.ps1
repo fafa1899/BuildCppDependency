@@ -33,6 +33,23 @@ if (Test-Path -LiteralPath $Marker) {
 }
 if (-not $CudaToolkitRoot) { throw 'CUDA_PATH is empty; specify -CudaToolkitRoot.' }
 $CudaToolkitRoot = (Resolve-Path -LiteralPath $CudaToolkitRoot -ErrorAction Stop).Path.Replace('\', '/')
+# 使用随源码归档的 FFmpeg 后端，构建过程无需在线下载。
+$FFmpegPath = Join-Path $SourceDir ($Name -replace '^opencv-', 'opencv-ffmpeg-')
+$FFmpegHashes = @{
+    'opencv_videoio_ffmpeg.dll' = '31968b434799d3dd56969b15aac3efa8'
+    'opencv_videoio_ffmpeg_64.dll' = '84757ed0f16ddedce99227529d3165e9'
+    'ffmpeg_version.cmake' = 'e09efc33312d1173be8a9446f3b088fe'
+}
+foreach ($File in $FFmpegHashes.Keys) {
+    $FilePath = Join-Path $FFmpegPath $File
+    if (-not (Test-Path -LiteralPath $FilePath -PathType Leaf)) {
+        throw "Local FFmpeg file not found: $FilePath"
+    }
+    if ((Get-FileHash -LiteralPath $FilePath -Algorithm MD5).Hash -ne $FFmpegHashes[$File]) {
+        throw "Local FFmpeg file hash mismatch: $FilePath"
+    }
+}
+$FFmpegUri = ([Uri]((Resolve-Path -LiteralPath $FFmpegPath).Path.TrimEnd('\', '/') + '/')).AbsoluteUri
 if (-not (Test-Path -LiteralPath $ContribPath)) {
     Expand-Archive -LiteralPath (Join-Path $SourceDir "$ContribName.zip") -DestinationPath $SourceDir -ErrorAction Stop
 }
@@ -42,7 +59,7 @@ $ContribPath = (Resolve-Path -LiteralPath $ContribPath).Path.Replace('\', '/')
 $CMakeCacheVariables = @{
     BUILD_SHARED_LIBS = "ON"
     BUILD_opencv_world = "ON"
-    BUILD_LIST = "core,imgproc,imgcodecs,calib3d,features2d,flann,photo,video,cudev,cudaarithm,cudafilters,cudaimgproc,cudawarping,cudastereo,cudafeatures2d,world"
+    BUILD_LIST = "core,imgproc,imgcodecs,videoio,calib3d,features2d,flann,photo,video,cudev,cudaarithm,cudafilters,cudaimgproc,cudawarping,cudastereo,cudafeatures2d,world"
     OPENCV_EXTRA_MODULES_PATH = "`"$ContribPath/modules`""
     WITH_CUDA = "ON"
     ENABLE_CUDA_FIRST_CLASS_LANGUAGE = "ON"
@@ -57,7 +74,7 @@ $CMakeCacheVariables = @{
     OPENCV_DNN_CUDA = "OFF"
     BUILD_opencv_dnn = "OFF"
     BUILD_opencv_highgui = "OFF"
-    BUILD_opencv_videoio = "OFF"
+    BUILD_opencv_videoio = "ON"
     BUILD_opencv_gapi = "OFF"
     WITH_ADE = "OFF"
     WITH_VTK = "OFF"
@@ -69,7 +86,8 @@ $CMakeCacheVariables = @{
     WITH_QT = "OFF"
     WITH_WIN32UI = "OFF"
     WITH_OPENGL = "OFF"
-    WITH_FFMPEG = "OFF"
+    WITH_FFMPEG = "ON"
+    OPENCV_FFMPEG_URL = "`"$FFmpegUri`""
     WITH_GSTREAMER = "OFF"
     WITH_MSMF = "OFF"
     WITH_DSHOW = "OFF"
