@@ -87,6 +87,7 @@ $LibrarySet.Add("OpenMVS") > $null
 $LibrarySet.Add("jsoncpp") > $null
 $LibrarySet.Add("trantor") > $null
 $LibrarySet.Add("drogon") > $null
+$LibrarySet.Add("exiftool") > $null
 #$LibrarySet.Add("OpenMVG") > $null
 #$LibrarySet.Add("protobuf") > $null
 #$LibrarySet.Add("abseil-cpp") > $null
