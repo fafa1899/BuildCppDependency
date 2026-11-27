@@ -1,0 +1,11 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+find_dependency(OpenMP COMPONENTS CXX)
+find_dependency(JPEG)
+find_dependency(PNG)
+find_dependency(TIFF)
+include("${CMAKE_CURRENT_LIST_DIR}/MVETargets.cmake")
+# Variables for consumers that do not yet use imported targets.
+set(MVE_INCLUDE_DIRS "${PACKAGE_PREFIX_DIR}/include/MVE")
+set(MVE_LIBRARIES MVE::mve_dmrecon MVE::mve_sfm MVE::mve MVE::mve_util)
+check_required_components(MVE)
