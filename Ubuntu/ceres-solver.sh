@@ -1,70 +1,55 @@
 #!/bin/bash
 
-# ===========================================
-# ceres-solver.sh - 构建 ceres-solver 库
-# 接收参数：
-#   -installdir <dir>
-#   -force
-#   -noclean
-# ===========================================
-
-# 默认值
+# 使用仓库内的源码构建支持 CUDA 的 Ceres Solver。
 InstallDir=""
-FORCE=false
-NOClean=false
+common_args=()
 
-# 解析可选参数
 while [[ $# -gt 0 ]]; do
-  case $1 in
-    -installdir)
-      InstallDir="$2"
-      shift 2
-      ;;
-    -force)
-      FORCE=true
-      shift
-      ;;
-    -noclean)
-      NOClean=true
-      shift
-      ;;
-    --) # 分隔符，后面是项目参数
-      shift
-      break
-      ;;
-    -*)
-      echo "未知参数: $1"
-      exit 1
-      ;;
-    *)
-      break  # 非选项参数开始，停止解析
-      ;;
-  esac
+    case "$1" in
+        -installdir)
+            if [[ -z "${2:-}" ]]; then
+                echo "错误: -installdir 缺少参数" >&2
+                exit 1
+            fi
+            InstallDir="$2"
+            shift 2
+            ;;
+        -force|-noclean)
+            common_args+=("$1")
+            shift
+            ;;
+        *)
+            echo "未知参数: $1" >&2
+            exit 1
+            ;;
+    esac
 done
 
-# 项目配置
+if [[ -z "$InstallDir" ]]; then
+    echo "错误: 必须指定 -installdir 参数" >&2
+    exit 1
+fi
+
 Name="ceres-solver-2.2.0"
-ZipFileName="${Name}.zip"
-SourceDir="../Source"
-BuildDir="./${Name}"
-
-CMakeArgs="-DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF -DBUILD_SHARED_LIBS=OFF -DUSE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=89 -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc"
-TargetFile="${InstallDir}/lib/libceres.so"
-
-# 组装要传递给 build-common.sh 的参数
-common_args=()
-common_args+=("-installdir" "$InstallDir")
-common_args+=("-requiredlibs" "eigen gflags glog OpenBLAS SuiteSparse")
-if [ "$FORCE" = true ]; then
-  common_args+=("-force")
-fi
-if [ "$NOClean" = true ]; then
-  common_args+=("-noclean")
+CudaToolkitRoot="${CUDA_PATH:-}"
+if [[ -z "$CudaToolkitRoot" ]]; then
+    Nvcc=$(command -v nvcc || true)
+    Nvcc="${Nvcc:-/usr/local/cuda/bin/nvcc}"
+    CudaToolkitRoot=$(dirname "$(dirname "$(realpath -m "$Nvcc")")")
 fi
 
-# 调用通用脚本
-chmod +x ./build-common.sh
-./build-common.sh \
-  "${common_args[@]}" \
-  -- \
-  "$Name" "$ZipFileName" "$SourceDir" "$BuildDir" "$CMakeArgs" "$TargetFile"
+CudaArchitectures="${CERES_CUDA_ARCHITECTURES:-89}"
+AdapterPath="$(pwd)/cmake/Ceres/configure-cuda.cmake"
+CMakeArgs="-DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF -DBUILD_BENCHMARKS=OFF -DBUILD_DOCUMENTATION=OFF"
+CMakeArgs+=" -DBUILD_SHARED_LIBS=OFF -DUSE_CUDA=ON -DSUITESPARSE=ON -DLAPACK=ON"
+CMakeArgs+=" -DGFLAGS_USE_TARGET_NAMESPACE=OFF -DCMAKE_DISABLE_FIND_PACKAGE_TBB=ON"
+CMakeArgs+=" -DBLA_VENDOR=OpenBLAS -DBLA_SIZEOF_INTEGER=4"
+CMakeArgs+=" -DCUDAToolkit_ROOT=$(printf '%q' "$CudaToolkitRoot")"
+CMakeArgs+=" -DCMAKE_CUDA_COMPILER=$(printf '%q' "$CudaToolkitRoot/bin/nvcc")"
+CMakeArgs+=" -DCMAKE_CUDA_ARCHITECTURES=$(printf '%q' "$CudaArchitectures")"
+CMakeArgs+=" -DCERES_CUDA_ARCHITECTURES=$(printf '%q' "$CudaArchitectures")"
+CMakeArgs+=" -DCMAKE_PROJECT_Ceres_INCLUDE=$(printf '%q' "$AdapterPath")"
+
+exec ./build-common.sh -installdir "$InstallDir" "${common_args[@]}" \
+    -requiredlibs "eigen gflags glog OpenBLAS SuiteSparse" -- \
+    "$Name" "${Name}.zip" "../Source" "./${Name}" "$CMakeArgs"

@@ -1,108 +1,77 @@
 #!/bin/bash
+set -euo pipefail
 
-# ===========================================
-# onnxruntime.sh - 安装预编译的 onnxruntime
-# 接收参数：
-#   -installdir <dir>
-#   -force
-#   -noclean
-# ===========================================
-
-# 默认值
+# 安装仓库内的 ONNX Runtime 预编译包。
 InstallDir=""
-FORCE=false
-NOClean=false
+common_args=()
 
-# 解析可选参数
 while [[ $# -gt 0 ]]; do
-  case $1 in
-    -installdir)
-      InstallDir="$2"
-      shift 2
-      ;;
-    -force)
-      FORCE=true
-      shift
-      ;;
-    -noclean)
-      NOClean=true
-      shift
-      ;;
-    --) # 分隔符，后面是项目参数（此处无用，保留一致性）
-      shift
-      break
-      ;;
-    -*)
-      echo "未知参数: $1"
-      exit 1
-      ;;
-    *)
-      break  # 非选项参数开始，停止解析
-      ;;
-  esac
+    case "$1" in
+        -installdir)
+            if [[ -z "${2:-}" ]]; then
+                echo "错误: -installdir 缺少参数" >&2
+                exit 1
+            fi
+            InstallDir="$2"
+            shift 2
+            ;;
+        -force|-noclean)
+            common_args+=("$1")
+            shift
+            ;;
+        *)
+            echo "未知参数: $1" >&2
+            exit 1
+            ;;
+    esac
 done
 
-# 检查是否指定了安装目录
-if [ -z "$InstallDir" ]; then
-  echo "错误: 必须指定 -installdir 参数"
-  exit 1
+if [[ -z "$InstallDir" ]]; then
+    echo "错误: 必须指定 -installdir 参数" >&2
+    exit 1
 fi
 
-# 项目配置
-PackageName="onnxruntime-linux-x64-1.23.2"
-TarFileName="${PackageName}.tgz"
-SourceDir="../Source"
-TargetIncludeDir="${InstallDir}/include/onnxruntime"
-TargetLibDir="${InstallDir}/lib"
+Name="onnxruntime-linux-x64-1.23.2"
+InstallDir=$(realpath -m -- "$InstallDir")
+InstallMarker="$InstallDir/installed/$Name.installed"
+force=false
+keep_temp=false
+for arg in "${common_args[@]}"; do
+    case "$arg" in
+        -force) force=true ;;
+        -noclean) keep_temp=true ;;
+    esac
+done
 
-# 创建临时解压目录
-TempExtractDir="./tmp_onnxruntime_extract"
-
-# 如果目标文件已存在且未启用 -force，则跳过
-TargetMarker="${InstallDir}/.onnxruntime_installed"
-if [ "$FORCE" = false ] && [ -f "$TargetMarker" ]; then
-  echo "ONNX Runtime 已安装，跳过（使用 -force 强制重装）"
-  exit 0
+if [[ "$force" == false && -f "$InstallMarker" ]]; then
+    echo "✅ 库已存在: $InstallMarker，跳过构建 (使用 -force 可强制重装)"
+    exit 0
 fi
 
-# 清理旧的临时目录（如果存在）
-if [ -d "$TempExtractDir" ]; then
-  rm -rf "$TempExtractDir"
+Archive="../Source/$Name.tgz"
+if [[ ! -f "$Archive" ]]; then
+    echo "错误: 找不到预编译包: $Archive" >&2
+    exit 1
 fi
 
-# 创建安装目录结构
-mkdir -p "$TargetIncludeDir" "$TargetLibDir"
-
-# 检查源压缩包是否存在
-if [ ! -f "${SourceDir}/${TarFileName}" ]; then
-  echo "错误: 源文件 ${SourceDir}/${TarFileName} 不存在"
-  exit 1
+TempDir=$(mktemp -d "./build-$Name.XXXXXX")
+if [[ "$keep_temp" == false ]]; then
+    trap 'rm -rf -- "$TempDir"' EXIT
+else
+    echo "保留解压目录: $TempDir"
 fi
+tar -xzf "$Archive" -C "$TempDir"
+Package="$TempDir/$Name"
+test -f "$Package/include/onnxruntime_c_api.h"
+test -f "$Package/lib/libonnxruntime.so"
 
-# 解压到临时目录
-echo "正在解压 ${TarFileName}..."
-tar -xzf "${SourceDir}/${TarFileName}" -C ./
+# 上游的 pc 文件指向 /usr/local/lib64，预编译包实际安装在 lib。
+sed -i 's|^prefix=.*|prefix=${pcfiledir}/../..|; s|^libdir=.*|libdir=${prefix}/lib|' \
+    "$Package/lib/pkgconfig/libonnxruntime.pc"
 
-# 假设解压后顶层目录就是 PackageName（这是 ONNX Runtime 预编译包的标准结构）
-if [ ! -d "${PackageName}" ]; then
-  echo "错误: 解压后未找到目录 ${PackageName}"
-  exit 1
-fi
-
-# 复制 include 和 lib 内容
-echo "复制 include 文件..."
-cp -r "${PackageName}/include/"* "$TargetIncludeDir/"
-
-echo "复制 lib 文件..."
-cp -r "${PackageName}/lib/"* "$TargetLibDir/"
-
-# 创建标记文件表示已安装
-touch "$TargetMarker"
-
-# 清理（除非 -noclean）
-if [ "$NOClean" = false ]; then
-  echo "清理临时文件..."
-  rm -rf "${PackageName}"
-fi
-
-echo "ONNX Runtime 安装完成：$InstallDir"
+rm -f -- "$InstallMarker"
+mkdir -p -- "$InstallDir/include/onnxruntime" "$InstallDir/lib"
+cp -a -- "$Package/include/." "$InstallDir/include/onnxruntime/"
+cp -a -- "$Package/lib/." "$InstallDir/lib/"
+source ./install-marker.sh
+write_install_marker "$InstallMarker" "$Name" Prebuilt

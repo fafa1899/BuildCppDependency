@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -e
+
 # 获取传入的参数
 SourceLocalPath="$1"
 BuildDir="$2"
@@ -42,10 +44,12 @@ echo "Running: $CMAKE_CMD"
 eval "$CMAKE_CMD"
 
 # 构建阶段
-if [ "$use_parallel" = 1 ]; then
+if [[ "$use_parallel" == 1 && -z "${CMAKE_BUILD_PARALLEL_LEVEL:-}" ]]; then
     cmake --build "$BuildDir" --config RelWithDebInfo --parallel
+elif [[ "$use_parallel" == 1 ]]; then
+    cmake --build "$BuildDir" --config RelWithDebInfo --parallel "$CMAKE_BUILD_PARALLEL_LEVEL"
 else
-    cmake --build "$BuildDir" --config RelWithDebInfo
+    cmake --build "$BuildDir" --config RelWithDebInfo --parallel 1
 fi
 
 # 安装阶段

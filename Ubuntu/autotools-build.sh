@@ -1,114 +1,100 @@
 #!/bin/bash
-# ===========================================
-# build_common.sh - 通用构建脚本
-# 参数：
-#   必须：
-#     -name <包名>                  # 如 gmp-6.3.0
-#     -header <include 下的头文件>  # 如 gmp.h / mpfr.h
-#   可选：
-#     -installdir <dir>
-#     -source-base <dir>           # 默认 ../Source
-#     -force
-#     -noclean
-#     -configure-args "<args>"     # 传给 configure 的额外参数
-# ===========================================
 
-set -e
+# 用法: ./autotools-build.sh -name <包名> -installdir <目录>
+#       [-source-base <目录>] [-requiredlibs "lib1 lib2"] [-force] [-noclean]
+#       [-cmake-package <目录>]
+#       [-- <configure 参数>...]
+set -euo pipefail
 
-# 默认参数
 InstallDir=""
 SourceBaseDir="../Source"
+Name=""
+RequiredLibs=""
+CMakePackage=""
 FORCE=false
 NOClean=false
-Name=""
-HeaderFile=""
-ConfigureArgs=""
 
-# 解析参数
 while [[ $# -gt 0 ]]; do
-  case $1 in
-    -installdir) InstallDir="$2"; shift 2;;
-    -source-base) SourceBaseDir="$2"; shift 2;;
-    -name) Name="$2"; shift 2;;
-    -header) HeaderFile="$2"; shift 2;;
-    -configure-args) ConfigureArgs="$2"; shift 2;;
-    -force) FORCE=true; shift;;
-    -noclean) NOClean=true; shift;;
-    *) echo "❌ 未知参数: $1"; exit 1;;
-  esac
+    case "$1" in
+        -name|-installdir|-source-base|-requiredlibs|-cmake-package)
+            if [[ -z "${2:-}" ]]; then
+                echo "错误: $1 缺少参数" >&2
+                exit 1
+            fi
+            case "$1" in
+                -name) Name="$2" ;;
+                -installdir) InstallDir="$2" ;;
+                -source-base) SourceBaseDir="$2" ;;
+                -requiredlibs) RequiredLibs="$2" ;;
+                -cmake-package) CMakePackage="$2" ;;
+            esac
+            shift 2
+            ;;
+        -force) FORCE=true; shift ;;
+        -noclean) NOClean=true; shift ;;
+        --) shift; break ;;
+        *)
+            echo "未知参数: $1" >&2
+            exit 1
+            ;;
+    esac
 done
 
-# 参数检查
-[[ -z "$Name" ]] && echo "❌ 必须提供 -name" && exit 1
-[[ -z "$HeaderFile" ]] && echo "❌ 必须提供 -header" && exit 1
-[[ -z "$InstallDir" ]] && echo "❌ 必须提供 -installdir" && exit 1
-
-InstallDir=$(realpath "$InstallDir")
-SourceBaseDir=$(realpath "$SourceBaseDir")
-ScriptDir=$(pwd)
-
-SourceZip="${SourceBaseDir}/${Name}.tar.xz"
-SourceDir="${SourceBaseDir}/${Name}"
-BuildDir="${ScriptDir}/build-${Name}"
-TargetFile="${InstallDir}/include/${HeaderFile}"
-
-echo "������ 通用构建脚本"
-echo "  ������ 包:          $Name"
-echo "  ������ 安装目录:    $InstallDir"
-echo "  ������ 头文件检查:  $TargetFile"
-echo "  ⚙️ configure 参数: $ConfigureArgs"
-echo
-
-# 检查源码
-if [[ ! -f "$SourceZip" ]]; then
-  echo "❌ 找不到源码包: $SourceZip"
-  exit 1
+if [[ -z "$Name" || -z "$InstallDir" ]]; then
+    echo "错误: 必须指定 -name 和 -installdir" >&2
+    exit 1
 fi
 
-# 跳过构建？
-if [[ "$FORCE" == false && -f "$TargetFile" ]]; then
-    echo "✅ 已安装: $TargetFile   （使用 -force 可重建）"
+InstallDir=$(realpath -m -- "$InstallDir")
+InstallMarker="${InstallDir%/}/installed/${Name}.installed"
+if [[ "$FORCE" == false && -f "$InstallMarker" ]]; then
+    echo "✅ 库已存在: $InstallMarker，跳过构建 (使用 -force 可强制重建)"
     exit 0
 fi
 
-if [[ "$FORCE" == true ]]; then
-    echo "⚠️ 强制模式：删除旧构建目录"
-    rm -rf "$BuildDir"
+rm -f -- "$InstallMarker"
+if [[ -n "$CMakePackage" && ! -d "$CMakePackage" ]]; then
+    echo "错误: 找不到 CMake 配置目录: $CMakePackage" >&2
+    exit 1
+fi
+SourceArchive="$SourceBaseDir/$Name.tar.xz"
+if [[ ! -f "$SourceArchive" ]]; then
+    SourceArchive="$SourceBaseDir/$Name.zip"
+fi
+if [[ ! -f "$SourceArchive" ]]; then
+    echo "错误: 找不到源码包: $SourceBaseDir/$Name.tar.xz 或 $SourceArchive" >&2
+    exit 1
 fi
 
-# 解压
-if [[ ! -d "$SourceDir" ]]; then
-    echo "������ 解压源码..."
-    tar -xf "$SourceZip" -C "$SourceBaseDir"
-else
-    echo "������ 源码目录已存在，跳过解压"
+if [[ -n "$RequiredLibs" ]]; then
+    read -ra dependencies <<< "$RequiredLibs"
+    ./build-required.sh -installdir "$InstallDir" "${dependencies[@]}"
 fi
 
-# 创建构建目录
-mkdir -p "$BuildDir"
-cd "$BuildDir"
+# 每次构建解压干净的源码，避免复用已配置的源码或旧安装前缀。
+BuildDir=$(mktemp -d "./build-$Name.XXXXXX")
+mkdir -p "$BuildDir/source" "$BuildDir/obj"
+case "$SourceArchive" in
+    *.zip) unzip -q "$SourceArchive" -d "$BuildDir/source" ;;
+    *) tar -xf "$SourceArchive" -C "$BuildDir/source" ;;
+esac
+(
+    cd "$BuildDir/obj"
+    "../source/$Name/configure" --prefix="$InstallDir" "$@"
+    make -j "$(nproc)"
+    make install
+)
 
-# 配置
-echo "������ 运行 configure..."
-"$SourceDir/configure" \
-    --prefix="$InstallDir" \
-    $ConfigureArgs
+if [[ -n "$CMakePackage" ]]; then
+    mkdir -p -- "$InstallDir/lib/cmake"
+    cp -a -- "$CMakePackage" "$InstallDir/lib/cmake/"
+fi
 
-# 编译
-echo "������ 编译中..."
-make -j$(nproc)
+source ./install-marker.sh
+write_install_marker "$InstallMarker" "$Name" Autotools
 
-# 安装
-echo "������ 安装中..."
-make install
-
-# 清理
 if [[ "$NOClean" == false ]]; then
-    echo "������ 删除临时目录..."
-    rm -rf "$SourceDir"
-    rm -rf "$BuildDir"
+    rm -rf -- "$BuildDir"
 else
-    echo "������ 保留构建目录: $BuildDir"
+    echo "已保留构建目录: $BuildDir"
 fi
-
-echo "������ $Name 构建完成"

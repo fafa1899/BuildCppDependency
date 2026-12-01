@@ -1,17 +1,19 @@
 #!/bin/bash
 
 # build-common.sh - 通用构建脚本
-# 参数顺序：Name ZipFileName SourceDir BuildDir CMakeArgs TargetFile
+# 默认参数顺序：Name ZipFileName SourceDir BuildDir CMakeArgs [ParallelArg]
+# 安装状态由 installed/<Name>.installed 记录。
 # 可选参数：
 #   -force         强制重新构建，即使已安装
 #   -installdir    <path> 指定安装目录
 #   -noclean       构建完成后不清理源码和构建目录
+#   -source-tree   <path> 使用并保留现有 CMake 源码目录
 #   -requiredlibs  <lib1 lib2 ...> 指定需要提前安装的依赖库（可选）
 #
 # 用法示例：
 #   ./build-common.sh -installdir /opt/3rdparty -force -requiredlibs "zlib openssl" -- \
 #       myproject-1.0 myproject.zip ../Source ./build-myproject \
-#       "-DCMAKE_POSITION_INDEPENDENT_CODE=ON" /opt/3rdparty/lib/libmyproject.so
+#       "-DCMAKE_POSITION_INDEPENDENT_CODE=ON"
 
 set -euo pipefail  # 严格模式：任何错误都将终止脚本
 
@@ -23,6 +25,9 @@ Generator="Unix Makefiles"
 InstallDir=""
 FORCE=false
 NOClean=false
+SourceSubDir=""
+SourceTree=""
+CMakeAdapter=""
 REQUIRED_LIBS=""  # 支持通过 -requiredlibs 传入依赖库列表，允许为空
 
 # 解析可选参数
@@ -45,6 +50,30 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       ;;
+    -cmake-adapter)
+      if [[ -z "${2:-}" || ! -f "$2" ]]; then
+        echo "错误: -cmake-adapter 需要指定存在的 CMakeLists.txt 文件" >&2
+        exit 1
+      fi
+      CMakeAdapter="$2"
+      shift 2
+      ;;
+    -source-subdir)
+      if [[ -z "${2:-}" ]]; then
+        echo "错误: -source-subdir 缺少参数" >&2
+        exit 1
+      fi
+      SourceSubDir="$2"
+      shift 2
+      ;;
+    -source-tree)
+      if [[ -z "${2:-}" || ! -f "$2/CMakeLists.txt" ]]; then
+        echo "错误: -source-tree 需要包含 CMakeLists.txt 的目录" >&2
+        exit 1
+      fi
+      SourceTree="$2"
+      shift 2
+      ;;
     -requiredlibs)
       if [[ -n "${2:-}" ]]; then
         REQUIRED_LIBS="$2"
@@ -60,7 +89,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     -*)
       echo "未知参数: $1" >&2
-      echo "用法: $0 [-force] [-noclean] [-installdir <dir>] [-requiredlibs \"lib1 lib2...\"] -- <Name> <ZipFileName> <SourceDir> <BuildDir> <CMakeArgs> <TargetFile>" >&2
+      echo "用法: $0 [-force] [-noclean] -installdir <dir> [-source-tree <dir> | -source-subdir <dir> [-cmake-adapter <file>]] [-requiredlibs \"lib1 lib2...\"] -- <Name> <ZipFileName> <SourceDir> <BuildDir> <CMakeArgs> [ParallelArg]" >&2
       exit 1
       ;;
     *)
@@ -70,9 +99,14 @@ while [[ $# -gt 0 ]]; do
 done
 
 # 检查必需的项目参数个数
-if [[ $# -lt 6 ]]; then
-  echo "用法: $0 [-force] [-noclean] [-installdir <dir>] [-requiredlibs \"lib1 lib2...\"] -- <Name> <ZipFileName> <SourceDir> <BuildDir> <CMakeArgs> <TargetFile>" >&2
+if [[ $# -lt 5 || $# -gt 6 ]]; then
+  echo "用法: $0 [-force] [-noclean] -installdir <dir> [-source-tree <dir> | -source-subdir <dir> [-cmake-adapter <file>]] [-requiredlibs \"lib1 lib2...\"] -- <Name> <ZipFileName> <SourceDir> <BuildDir> <CMakeArgs> [ParallelArg]" >&2
   exit 1
+fi
+
+if [[ -n "$SourceTree" && ( -n "$CMakeAdapter" || -n "$SourceSubDir" ) ]]; then
+    echo "错误: -source-tree 不能与 -cmake-adapter 或 -source-subdir 同时使用" >&2
+    exit 1
 fi
 
 # 读取项目参数
@@ -81,31 +115,30 @@ ZipFileName="$2"
 SourceDir="$3"
 BuildDir="$4"
 CMakeArgs="$5"
-TargetFile="$6"
-ParallelArg="${7:-true}"  # 默认为 "true"
+if [[ -z "$InstallDir" ]]; then
+    echo "错误: 必须指定 -installdir 参数" >&2
+    exit 1
+fi
+InstallMarker="${InstallDir%/}/installed/${Name}.installed"
+ParallelArg="${6:-true}"
 
-# 校验第7个参数（ParallelArg）的合法性
+# 校验并行构建参数
 case "$ParallelArg" in
-    ""|true)
-        # 空或 true：启用并行
-        parallel_for_cmake="true"
-        ;;
-    false)
-        # 显式禁用
-        parallel_for_cmake="false"
+    true|false)
         ;;
     *)
-        echo "错误：第7个参数非法（只允许空、true 或 false）: '$ParallelArg'" >&2
+        echo "错误：并行构建参数非法（只允许空、true 或 false）: '$ParallelArg'" >&2
         exit 1
         ;;
 esac
 
-
-# 如果没有 -force 且目标文件已存在，跳过构建
-if [[ "$FORCE" == false && -f "$TargetFile" ]]; then
-    echo "✅ 库已存在: $TargetFile，跳过构建 (使用 -force 可强制重建)"
+# 没有 -force 且安装标记存在时跳过构建。
+if [[ "$FORCE" == false && -f "$InstallMarker" ]]; then
+    echo "✅ 库已存在: $InstallMarker，跳过构建 (使用 -force 可强制重建)"
     exit 0
 fi
+
+rm -f -- "$InstallMarker"
 
 if [[ "$FORCE" == true ]]; then
     echo "⚠️  启用 -force 模式，将重新构建项目 $Name"
@@ -118,15 +151,9 @@ if [[ -n "${REQUIRED_LIBS}" ]]; then
     # 将字符串转为数组
     read -ra LIB_ARRAY <<< "$REQUIRED_LIBS"
     
-    # 构建传递给 build-required.sh 的参数
-    REQUIRED_ARGS=()
-    if [[ -n "$InstallDir" ]]; then
-        REQUIRED_ARGS+=("-installdir" "$InstallDir")
-    fi
-
     # 调用依赖安装脚本
     chmod +x ./build-required.sh
-    if ./build-required.sh "${REQUIRED_ARGS[@]}" "${LIB_ARRAY[@]}"; then
+    if ./build-required.sh -installdir "$InstallDir" "${LIB_ARRAY[@]}"; then
         echo "✅ 所有依赖库安装完成"
     else
         echo "❌ 依赖库安装失败"
@@ -145,26 +172,45 @@ echo "������ 源码目录: $SourceDir"
 echo "⚙️  构建目录: $BuildDir"
 
 # === 解压源码 ===
-chmod +x ./extract-source.sh
-source_result=$(./extract-source.sh "$ZipFilePath" "$SourceDir" "$Name")
-SourcePath=$(echo "$source_result" | grep "^SOURCE_PATH=" | cut -d= -f2-)
+if [[ -n "$SourceTree" ]]; then
+    SourcePath="$SourceTree"
+    echo "使用现有源码目录: $SourcePath"
+else
+    chmod +x ./extract-source.sh
+    source_result=$(./extract-source.sh "$ZipFilePath" "$SourceDir" "$Name")
+    SourcePath=$(echo "$source_result" | grep "^SOURCE_PATH=" | cut -d= -f2-)
 
-if [[ -z "$SourcePath" ]]; then
-    echo "❌ 解压失败，无法获取 SOURCE_PATH" >&2
-    exit 1
+    if [[ -z "$SourcePath" ]]; then
+        echo "❌ 解压失败，无法获取 SOURCE_PATH" >&2
+        exit 1
+    fi
+    echo "✅ 源码解压至: $SourcePath"
 fi
-echo "✅ 源码解压至: $SourcePath"
 
 
 # === 执行 CMake 构建 ===
+if [[ -n "$CMakeAdapter" ]]; then
+    SourceSubDir=".cmake-adapter"
+    mkdir -p -- "$SourcePath/$SourceSubDir"
+    cp -- "$CMakeAdapter" "$SourcePath/$SourceSubDir/CMakeLists.txt"
+    for template in "${CMakeAdapter%/*}"/*.cmake.in; do
+        if [[ -f "$template" ]]; then
+            cp -- "$template" "$SourcePath/$SourceSubDir/"
+        fi
+    done
+fi
 chmod +x ./cmake-build.sh
-./cmake-build.sh "$SourcePath" "$BuildDir" "$Generator" "$InstallDir" "$CMakeArgs" "$parallel_for_cmake"    
+./cmake-build.sh "$SourcePath${SourceSubDir:+/$SourceSubDir}" "$BuildDir" "$Generator" "$InstallDir" "$CMakeArgs" "$ParallelArg"
 
+source ./install-marker.sh
+write_install_marker "$InstallMarker" "$Name" "$Generator"
 
 # === 清理临时文件 ===
 if [[ "$NOClean" == false ]]; then
     echo "������ 正在清理临时目录..."
-    rm -rf "$SourcePath" && echo "������️ 已删除源码目录: $SourcePath"
+    if [[ -z "$SourceTree" ]]; then
+        rm -rf "$SourcePath" && echo "������️ 已删除源码目录: $SourcePath"
+    fi
     rm -rf "$BuildDir" && echo "������️ 已删除构建目录: $BuildDir"
 else
     echo "������ 已启用 -noclean，保留源码和构建目录"
