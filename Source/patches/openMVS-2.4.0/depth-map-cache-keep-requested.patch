@@ -1,0 +1,54 @@
+Backport the requested-image eviction guard from OpenMVS PR #1324
+(commit 50b354aa8). Stop before evicting the just-loaded map even
+if that map alone exceeds the cache budget.
+
+diff --git a/libs/MVS/DMapCache.cpp b/libs/MVS/DMapCache.cpp
+--- a/libs/MVS/DMapCache.cpp
++++ b/libs/MVS/DMapCache.cpp
+@@ -65,6 +65,7 @@ bool DMapCache::UseImage(IIndex idxImage) const {
+ 	++numImageRead;
+ 	usedMemory += arrDepthData[idxImage].GetMemorySize();
+ 	fifo.Put(idxImage);
+-	Eject();
++	Eject(idxImage);
++	ASSERT(!arrDepthData[idxImage].IsEmpty());
+ 	return true;
+ }
+@@ -105,16 +106,16 @@
+-bool DMapCache::Eject() const {
++bool DMapCache::Eject(IIndex idxImageKeep) const {
+ 	if (maxMemory == 0)
+ 		return true;
+ 	while (usedMemory > maxMemory) {
+-		if (!EjectOldest())
++		if (!EjectOldest(idxImageKeep))
+ 			return false;
+ 	}
+ 	return true;
+ }
+ 
+-bool DMapCache::EjectOldest() const {
++bool DMapCache::EjectOldest(IIndex idxImageKeep) const {
+ 	ASSERT(!fifo.IsEmpty());
+-	if (fifo.Back() == skipMemoryCheckIdxImage)
++	if (fifo.Back() == skipMemoryCheckIdxImage || fifo.Back() == idxImageKeep)
+ 		return false;
+ 	const IIndex idxImage = fifo.Pop();
+ 	usedMemory -= arrDepthData[idxImage].GetMemorySize();
+diff --git a/libs/MVS/DMapCache.h b/libs/MVS/DMapCache.h
+--- a/libs/MVS/DMapCache.h
++++ b/libs/MVS/DMapCache.h
+@@ -78,8 +78,9 @@
+ private:
+-	// eject the least recently used images if the cache size is above max-limit
+-	bool Eject() const;
+-	// eject the least recently used image
+-	bool EjectOldest() const;
++	// eject the least recently used images if the cache size is above max-limit,
++	// stopping at the image that UseImage() was asked to provide
++	bool Eject(IIndex idxImageKeep = NO_ID) const;
++	// eject the least recently used image, unless it is the given one
++	bool EjectOldest(IIndex idxImageKeep = NO_ID) const;
+ 
+ private:
+ 	unsigned loadFlags;

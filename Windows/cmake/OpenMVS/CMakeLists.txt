@@ -4,6 +4,7 @@ find_package(CUDAToolkit 13 REQUIRED)
 # OpenMVS 2.4 includes the native CGAL 6 AABB headers.
 find_package(CGAL 6 CONFIG REQUIRED)
 message(STATUS "OpenMVS native CGAL: ${CGAL_VERSION} (${CGAL_DIR})")
+include("${OPENMVS_PATCH_DIR}/ApplyPatches.cmake")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/.." upstream)
 get_target_property(mvs_sources MVS SOURCES)
 if(NOT mvs_sources MATCHES "\\.cu" OR NOT CMAKE_CUDA_COMPILER)

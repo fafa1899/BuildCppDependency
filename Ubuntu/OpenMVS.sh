@@ -49,6 +49,8 @@ CMakeArgs+=" -DCUDAToolkit_ROOT=$(printf '%q' "$CudaToolkitRoot") -DCMAKE_CUDA_C
 CMakeArgs+=" -DCMAKE_CUDA_ARCHITECTURES=$(printf '%q' "${OPENMVS_CUDA_ARCHITECTURES:-89}")"
 CMakeArgs+=" -DCMAKE_CXX_FLAGS_RELWITHDEBINFO=$(printf '%q' '-O2 -g1 -DNDEBUG')"
 CMakeArgs+=" -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON"
+PatchDir=$(realpath -- "../Source/patches/$Name") || exit $?
+CMakeArgs+=" -DOPENMVS_PATCH_DIR=$(printf '%q' "$PatchDir")"
 
 exec ./build-common.sh -installdir "$InstallDir" "${common_args[@]}" \
     -cmake-adapter ./cmake/OpenMVS/CMakeLists.txt \

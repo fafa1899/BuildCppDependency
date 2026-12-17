@@ -3,6 +3,7 @@ project(OpenMVSAdapter LANGUAGES CXX CUDA)
 
 find_package(CUDAToolkit REQUIRED)
 find_package(CGAL 6 CONFIG REQUIRED)
+include("${OPENMVS_PATCH_DIR}/ApplyPatches.cmake")
 add_subdirectory(".." upstream)
 
 # OpenMVS resolves JPEG XL archives but leaves shared libraries as bare names.

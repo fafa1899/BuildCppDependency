@@ -56,6 +56,7 @@ $CMakeCacheVariables = @{
     OpenCV_DIR = (Join-Path $InstallDir 'opencv4/lib/cmake/opencv4').Replace('\','/')
     PKG_CONFIG_EXECUTABLE = $PkgConfigExecutable.Replace('\','/')
     OPENMVS_SYMBOL_DIR = $(if ($SymbolDir) { [IO.Path]::GetFullPath($SymbolDir).Replace('\','/') } else { '' })
+    OPENMVS_PATCH_DIR = (Resolve-Path -LiteralPath "$PSScriptRoot/../Source/patches/openMVS-2.4.0" -ErrorAction Stop).Path.Replace('\','/')
 }
 # 仅修改当前进程的工具环境，退出时恢复调用者的设置
 $SavedPkgPath = $env:PKG_CONFIG_PATH
