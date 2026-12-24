@@ -92,6 +92,8 @@ $LibrarySet.Add("FPCFilter") > $null
 $LibrarySet.Add("libgeotiff") > $null
 $LibrarySet.Add("pdal") > $null
 $LibrarySet.Add("MVE") > $null
+$LibrarySet.Add("aws-sdk-cpp") > $null
+$LibrarySet.Add("libsodium") > $null
 #$LibrarySet.Add("OpenMVG") > $null
 #$LibrarySet.Add("protobuf") > $null
 #$LibrarySet.Add("abseil-cpp") > $null
