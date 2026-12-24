@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# 使用仓库内的源码构建 libsodium。
+# 使用仓库内的源码构建 libsodium 共享库。
 InstallDir=""
 common_args=()
 
@@ -30,5 +30,10 @@ if [[ -z "$InstallDir" ]]; then
     exit 1
 fi
 
-exec ./autotools-build.sh -name libsodium-1.0.20-RELEASE -installdir "$InstallDir" "${common_args[@]}" \
-    -cmake-package ./cmake/libsodium
+InstallDir=$(realpath -m -- "$InstallDir") || exit $?
+Name="libsodium-1.0.20-RELEASE"
+CMakePackage="$(realpath -- ./cmake/libsodium)" || exit $?
+
+# 只安装共享库，避免静态库和共享库同时参与下游链接。
+exec ./autotools-build.sh -name "$Name" -installdir "$InstallDir" "${common_args[@]}" \
+    -cmake-package "$CMakePackage" -- --enable-shared --disable-static
