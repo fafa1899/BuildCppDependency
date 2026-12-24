@@ -1,0 +1,33 @@
+{
+    "Format":  "raw-file-volumes-v1",
+    "FileName":  "aws-sdk-cpp-1.11.956.zip",
+    "Length":  433423618,
+    "SHA256":  "AC1BB2BD6B5DB90B2926252F5B6DAE43EDC45EE19F9B616BE91DD3024EEB8677",
+    "Parts":  [
+                  {
+                      "Name":  "aws-sdk-cpp-1.11.956.zip.001",
+                      "Length":  94371840,
+                      "SHA256":  "D8A2937AF638A3C635EDD18A832A53D0E995E78D451CD29B0FBE176F6DE91ECF"
+                  },
+                  {
+                      "Name":  "aws-sdk-cpp-1.11.956.zip.002",
+                      "Length":  94371840,
+                      "SHA256":  "3B7AB07700949E581E3E41E4D61639B81C677BD86E8C9D3A35CCBE8651AF34F4"
+                  },
+                  {
+                      "Name":  "aws-sdk-cpp-1.11.956.zip.003",
+                      "Length":  94371840,
+                      "SHA256":  "573767E7969CF7EA2F2CE2BFBEEC954AA0C0A95D5223FCB7ED7B231B8B2C4AE1"
+                  },
+                  {
+                      "Name":  "aws-sdk-cpp-1.11.956.zip.004",
+                      "Length":  94371840,
+                      "SHA256":  "B3A8593A455A4C338FB008D53D4CA07E5E8ECBA57CD695148FB292AF07BD363A"
+                  },
+                  {
+                      "Name":  "aws-sdk-cpp-1.11.956.zip.005",
+                      "Length":  55936258,
+                      "SHA256":  "28781AB6165CB08117C7F2AEBBDAC3AE9FAE29AEB34F81DF4730DAB4E741C908"
+                  }
+              ]
+}
